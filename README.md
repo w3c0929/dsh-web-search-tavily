@@ -1,4 +1,4 @@
-# dsh-web-search-tavily
+# dsh-tavily-web-provider
 
 给 [DeepSeek Harness](https://github.com/deepseek-ai) 用的 **Tavily 网页搜索提供方**。装上之后，`web_search` 可以直接查 Tavily，不再依赖 DeepSeek Search API 的余额；插件自带一个设置页，用来填 API Key。
 

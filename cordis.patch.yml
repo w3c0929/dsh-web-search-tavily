@@ -1,0 +1,16 @@
+- insert:
+    - id: web-search-tavily
+      name: 'dsh-web-search-tavily'
+      config:
+        providerId: tavily
+        apiKeyEnv: TAVILY_API_KEY
+        maxResults: 8
+        searchDepth: basic
+
+# Select the provider this bundle brings. `fetchProvider` repeats the base
+# layer's value because an override replaces the whole config object; change
+# either one back in Plugins > Web search and fetch.
+- id: web
+  config:
+    fetchProvider: http
+    searchProvider: tavily

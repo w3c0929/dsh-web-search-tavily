@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Tavily 搜索",
+    "description": "把 Tavily 注册为 web_search 的搜索提供方。每次搜索只向 api.tavily.com 发一个 POST，消耗 Tavily 额度而不是模型 token，因此 DeepSeek 搜索余额不足时依旧可用。结果包含标题、链接、摘要与发布时间。密钥放在 TAVILY_API_KEY（凭据存储、环境变量或 $DSH_HOME/.env），然后在 插件 > 内置插件设置 > 网页搜索与获取 > 网页搜索提供方 中选择 Tavily。关闭插件会移除该提供方，回退到其他搜索后端。"
+  }
+}

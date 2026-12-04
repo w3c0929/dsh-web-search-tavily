@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Tavily search",
+    "description": "Adds Tavily as a web search provider for web_search. Each search is one POST to api.tavily.com and costs Tavily credits instead of model tokens, so it keeps working when the DeepSeek search balance is empty. Results carry title, URL, snippet and publication date. Put the key in TAVILY_API_KEY (credential store, environment, or $DSH_HOME/.env) and pick Tavily under Plugins > Built-in plugin settings > Web search and fetch > Web search provider. Turning the plugin off removes the provider and falls back to the other search backends."
+  }
+}

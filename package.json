@@ -1,0 +1,49 @@
+{
+  "name": "dsh-web-search-tavily",
+  "version": "0.1.0",
+  "description": "Tavily as a web search provider for DeepSeek Harness, with its own settings page for the API key.",
+  "type": "module",
+  "license": "MIT",
+  "keywords": [
+    "dsh",
+    "dsh-bundle",
+    "deepseek-harness",
+    "tavily",
+    "web-search"
+  ],
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-plugin-manager"
+      ]
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/w3c0929/dsh-web-search-tavily.git"
+  },
+  "homepage": "https://github.com/w3c0929/dsh-web-search-tavily#readme",
+  "bugs": {
+    "url": "https://github.com/w3c0929/dsh-web-search-tavily/issues"
+  }
+}

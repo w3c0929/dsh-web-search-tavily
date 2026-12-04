@@ -1,6 +1,6 @@
 - insert:
     - id: web-search-tavily
-      name: 'dsh-tavily-web-provider'
+      name: '@w3c0929/dsh-web-search-tavily'
       config:
         providerId: tavily
         apiKeyEnv: TAVILY_API_KEY

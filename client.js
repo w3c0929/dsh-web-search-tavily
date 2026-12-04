@@ -1,5 +1,5 @@
 window.__ModuleLoader__.load({
-  id: 'dsh-tavily-web-provider',
+  id: '@w3c0929/dsh-web-search-tavily',
   factory(require) {
     const React = require('react')
     const h = React.createElement

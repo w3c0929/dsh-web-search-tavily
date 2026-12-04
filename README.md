@@ -1,8 +1,17 @@
-# dsh-tavily-web-provider
+# @w3c0929/dsh-web-search-tavily
 
 给 [DeepSeek Harness](https://github.com/deepseek-ai) 用的 **Tavily 网页搜索提供方**。装上之后，`web_search` 可以直接查 Tavily，不再依赖 DeepSeek Search API 的余额；插件自带一个设置页，用来填 API Key。
 
 > A Tavily web search provider for DeepSeek Harness, with its own settings page for the API key.
+
+**特性**
+
+- 一次搜索 = 一次 REST 调用（约 1 秒），不占用模型轮次、不消耗模型 token
+- 自带设置页保存 `TAVILY_API_KEY`，不用手改配置文件
+- 密钥解析顺序：插件配置 → 凭据存储 → 启动环境 → `$DSH_HOME/.env`
+- 结果带标题、链接、摘要（400 字符）与发布时间，模型可直接引用
+- 对所有模型路由生效，包括第三方网关；`basic` 1 credit / `advanced` 2 credits
+- 包名 `@w3c0929/dsh-web-search-tavily`，仓库名 `dsh-web-search-tavily`
 
 ---
 

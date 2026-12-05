@@ -105,9 +105,18 @@ TAVILY_API_KEY=tvly-...
 
 在 DSH 0.2.2-rc.5 / Node 24 / Linux 与 Windows 桌面版上实测：真实搜索返回结果、无密钥与错误密钥的错误码、取消传播、`maxResults` 上限收敛、安装后 `application: applied` 无需重启。
 
-**只靠设置页保存的密钥也能用**：DSH 的 web 服务在选择提供方时用的是同步的 `available()`，所以插件在激活时会向凭据存储预热一次，并订阅 `credentials/reference-updated`，密钥保存或删除后立刻反映到可用性上（0.1.1 修复）。
+**只靠设置页保存的密钥也能用**：DSH 的 web 服务在选择提供方时用的是同步的 `available()`，所以插件在激活时向凭据存储预热一次，并订阅 `credentials/reference-updated` 与 `internal/service`——凭据服务晚挂载、或密钥被保存/删除，都会立刻反映到可用性上。
+
+凭据服务用 `ctx.reflect.get('credentials', false) ?? ctx.credentials` 读取，不依赖 `inject` 声明；查不到时状态记为 `unknown` 并视为可用（由 `ready()` 给真实答案），只有服务**明确回答"未配置"**才会隐藏提供方——避免一次静默失败让整个进程里搜索不可用（0.1.2 修复）。
 
 ## 变更记录
+
+### 0.1.2
+
+- 凭据服务改为 `ctx.reflect.get('credentials', false) ?? ctx.credentials`，不再依赖 `inject` 声明
+- 新增 `unknown` 状态：服务未挂载、不可达或查询失败时提供方仍可选，由 `ready()` 决定是否提供工具，避免静默失败导致 `WEB_PROVIDER_CONFIGURED_UNAVAILABLE`
+- 订阅 `internal/service`，凭据服务晚于插件挂载时会重新探测
+- `ready()` 遇到 `unknown` 会先重试一次再回答
 
 ### 0.1.1
 

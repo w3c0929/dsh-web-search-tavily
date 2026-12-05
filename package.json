@@ -1,6 +1,6 @@
 {
   "name": "@w3c0929/dsh-web-search-tavily",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Tavily web search provider for DeepSeek Harness: registers the tavily backend for web_search (one REST call per search, no model turn) and adds a Plugins page to store the API key.",
   "type": "module",
   "license": "MIT",

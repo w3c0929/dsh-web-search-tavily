@@ -125,22 +125,41 @@ function isoDate(value) {
 export function createProvider(ctx, rawConfig = {}) {
   const cfg = { ...DEFAULTS, ...rawConfig }
   const ref = String(cfg.apiKeyEnv || DEFAULTS.apiKeyEnv)
-  /** Whether the credential store holds a value for `ref`; refreshed off the hot path. */
-  let storeConfigured = false
+  /**
+   * What the credential store said about `ref`. `unknown` covers a service that
+   * is not mounted yet, one this fiber cannot reach, and a failed query: in all
+   * three cases the provider stays selectable and `ready()` decides the truth,
+   * instead of a silent failure hiding the provider for the whole process.
+   */
+  let storeState = 'unknown'
 
   /**
    * Ask the credential store whether it holds this reference. `available()` is
    * synchronous and the seam consults it before `ready()`, so this runs at
    * activation and on every credential change instead of inside the predicate.
    */
-  async function refreshCredential() {
+  /** The credentials service, whether or not this fiber declared it in `inject`. */
+  function credentialService() {
     try {
-      const info = await ctx.credentials?.describe?.(ref)
-      storeConfigured = info?.configured === true
+      return ctx.reflect?.get?.('credentials', false) ?? ctx.credentials
     } catch {
-      storeConfigured = false
+      return undefined
     }
-    return storeConfigured
+  }
+
+  async function refreshCredential() {
+    const service = credentialService()
+    if (typeof service?.describe !== 'function') {
+      storeState = 'unknown'
+      return storeState
+    }
+    try {
+      const info = await service.describe(ref)
+      storeState = info?.configured === true ? 'configured' : 'missing'
+    } catch {
+      storeState = 'unknown'
+    }
+    return storeState
   }
 
   async function resolveKey() {
@@ -148,7 +167,7 @@ export function createProvider(ctx, rawConfig = {}) {
     if (literal !== '') return literal
 
     try {
-      const hit = await ctx.credentials?.resolve?.(ref)
+      const hit = await credentialService()?.resolve?.(ref)
       const stored = hit === undefined || hit === null ? '' : String(hit.value ?? '').trim()
       if (stored !== '') return stored
     } catch {
@@ -163,7 +182,7 @@ export function createProvider(ctx, rawConfig = {}) {
 
   function hasKeySync() {
     const literal = typeof cfg.apiKey === 'string' ? cfg.apiKey.trim() : ''
-    return literal !== '' || storeConfigured
+    return literal !== '' || storeState !== 'missing'
       || (process.env[ref] ?? '').trim() !== ''
       || (dotenvValue(ref) ?? '').trim() !== ''
   }
@@ -274,7 +293,12 @@ export function createProvider(ctx, rawConfig = {}) {
     title: String(cfg.title || DEFAULTS.title),
     description: DESCRIPTION,
     available: () => hasKeySync(),
-    ready: async () => (await resolveKey()) !== '',
+    ready: async () => {
+      // The seam asks this before offering the tool, which is the first moment
+      // worth retrying a store that was not mounted when the plugin started.
+      if (storeState === 'unknown' || !hasKeySync()) await refreshCredential()
+      return (await resolveKey()) !== ''
+    },
     search,
     /** Not part of the seam's interface; `apply()` uses it to track store changes. */
     credentialRef: ref,
@@ -291,9 +315,19 @@ export function apply(ctx, config = {}) {
     // again whenever the reference changes (the settings page writes through
     // `credentials.set`, which fans this event out).
     void provider.refreshCredential()
-    const off = ctx.on?.('credentials/reference-updated', changed => {
+    const disposers = []
+    const offReference = ctx.on?.('credentials/reference-updated', changed => {
       if (String(changed) === provider.credentialRef) void provider.refreshCredential()
     })
-    return typeof off === 'function' ? off : undefined
+    if (typeof offReference === 'function') disposers.push(offReference)
+    // A profile can mount credentials after this plugin starts; re-probe when
+    // the service appears so `available()` stops answering from `unknown`.
+    const offService = ctx.on?.('internal/service', name => {
+      if (String(name) === 'credentials') void provider.refreshCredential()
+    })
+    if (typeof offService === 'function') disposers.push(offService)
+    return () => {
+      for (const dispose of disposers) dispose()
+    }
   }, 'web-search-tavily: credential warm-up')
 }

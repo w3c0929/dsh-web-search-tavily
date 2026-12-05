@@ -6,10 +6,18 @@
  *
  * Credential resolution order (first non-empty wins):
  *   1. `config.apiKey` — a literal key in the row config
- *   2. the DSH credential store, via `ctx.credentials.resolve(apiKeyEnv)`
+ *   2. the DSH credential store, via `ctx.credentials.resolve(apiKeyEnv)`  ← the
+ *      place the settings page writes to
  *   3. the process environment (filled from `.env` layers at launch)
  *   4. `$DSH_HOME/.env`, read at call time so a key added after launch works
  *      without restarting the harness
+ *
+ * `available()` must answer the credential store too, even though it is
+ * synchronous: the seam filters providers with it before it ever calls
+ * `ready()`, so a key that only lives in the store would otherwise make the
+ * provider look unusable (and, with a pinned `searchProvider`, fail every
+ * search with `WEB_PROVIDER_CONFIGURED_UNAVAILABLE`). The store is therefore
+ * probed once at activation and again whenever the credential changes.
  *
  * Nothing here is network-checked by `available()` / `ready()`: both answer
  * from configuration only, as the seam requires.
@@ -117,35 +125,46 @@ function isoDate(value) {
 export function createProvider(ctx, rawConfig = {}) {
   const cfg = { ...DEFAULTS, ...rawConfig }
   const ref = String(cfg.apiKeyEnv || DEFAULTS.apiKeyEnv)
-  let cachedKey = ''
+  /** Whether the credential store holds a value for `ref`; refreshed off the hot path. */
+  let storeConfigured = false
 
-  /** Last key seen by a resolution, so the sync `available()` can answer. */
-  function remember(key) {
-    if (typeof key === 'string' && key !== '') cachedKey = key
-    return key
+  /**
+   * Ask the credential store whether it holds this reference. `available()` is
+   * synchronous and the seam consults it before `ready()`, so this runs at
+   * activation and on every credential change instead of inside the predicate.
+   */
+  async function refreshCredential() {
+    try {
+      const info = await ctx.credentials?.describe?.(ref)
+      storeConfigured = info?.configured === true
+    } catch {
+      storeConfigured = false
+    }
+    return storeConfigured
   }
 
   async function resolveKey() {
     const literal = typeof cfg.apiKey === 'string' ? cfg.apiKey.trim() : ''
-    if (literal !== '') return remember(literal)
+    if (literal !== '') return literal
 
     try {
       const hit = await ctx.credentials?.resolve?.(ref)
       const stored = hit === undefined || hit === null ? '' : String(hit.value ?? '').trim()
-      if (stored !== '') return remember(stored)
+      if (stored !== '') return stored
     } catch {
       // A missing or failing credential service falls through to the env layers.
     }
 
     const fromEnv = (process.env[ref] ?? '').trim()
-    if (fromEnv !== '') return remember(fromEnv)
+    if (fromEnv !== '') return fromEnv
 
-    return remember((dotenvValue(ref) ?? '').trim())
+    return (dotenvValue(ref) ?? '').trim()
   }
 
   function hasKeySync() {
     const literal = typeof cfg.apiKey === 'string' ? cfg.apiKey.trim() : ''
-    return literal !== '' || cachedKey !== '' || (process.env[ref] ?? '').trim() !== ''
+    return literal !== '' || storeConfigured
+      || (process.env[ref] ?? '').trim() !== ''
       || (dotenvValue(ref) ?? '').trim() !== ''
   }
 
@@ -257,6 +276,9 @@ export function createProvider(ctx, rawConfig = {}) {
     available: () => hasKeySync(),
     ready: async () => (await resolveKey()) !== '',
     search,
+    /** Not part of the seam's interface; `apply()` uses it to track store changes. */
+    credentialRef: ref,
+    refreshCredential,
   }
 }
 
@@ -264,4 +286,14 @@ export function createProvider(ctx, rawConfig = {}) {
 export function apply(ctx, config = {}) {
   const provider = createProvider(ctx, config)
   ctx.effect(() => ctx.web.registerSearchProvider(provider))
+  ctx.effect(() => {
+    // `available()` is synchronous, so the store is sampled here: once now, and
+    // again whenever the reference changes (the settings page writes through
+    // `credentials.set`, which fans this event out).
+    void provider.refreshCredential()
+    const off = ctx.on?.('credentials/reference-updated', changed => {
+      if (String(changed) === provider.credentialRef) void provider.refreshCredential()
+    })
+    return typeof off === 'function' ? off : undefined
+  }, 'web-search-tavily: credential warm-up')
 }

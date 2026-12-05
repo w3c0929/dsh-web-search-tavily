@@ -103,7 +103,20 @@ TAVILY_API_KEY=tvly-...
 
 ## 验证过什么
 
-在 DSH 0.2.2-rc.5 / Node 24 / Linux 上实测：真实搜索返回结果、无密钥与错误密钥的错误码、取消传播、`maxResults` 上限收敛、安装后 `application: applied` 无需重启、设置页保存密钥后立刻生效。
+在 DSH 0.2.2-rc.5 / Node 24 / Linux 与 Windows 桌面版上实测：真实搜索返回结果、无密钥与错误密钥的错误码、取消传播、`maxResults` 上限收敛、安装后 `application: applied` 无需重启。
+
+**只靠设置页保存的密钥也能用**：DSH 的 web 服务在选择提供方时用的是同步的 `available()`，所以插件在激活时会向凭据存储预热一次，并订阅 `credentials/reference-updated`，密钥保存或删除后立刻反映到可用性上（0.1.1 修复）。
+
+## 变更记录
+
+### 0.1.1
+
+- 修复：`available()` 不读凭据存储，导致**只在设置页保存过密钥**的部署（尤其是 Windows 桌面版）里，提供方被判为不可用，`web_search` 直接报 `WEB_PROVIDER_CONFIGURED_UNAVAILABLE`。
+- 去掉会过期的 `cachedKey`：删除密钥后可用性会正确变回 false，而不是停留在上一次解析结果。
+
+### 0.1.0
+
+- 首个版本：`tavily` 搜索提供方、设置页、凭据解析链、bundle patch 固定 `web.searchProvider`。
 
 ## License
 
